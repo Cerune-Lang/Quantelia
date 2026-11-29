@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-check:
+    name: Docs link integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify relative Markdown links
+        run: python3 scripts/verify_ci.py --links
+
+  cerune-routes:
+    name: Cerune 4-route cross-check (IR / MIR / SSA / VM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Checkout Cerune compiler
+        uses: actions/checkout@v7
+        with:
+          repository: Cerune-Lang/Cerune
+          ref: master
+          path: _cerune
+
+      - uses: dtolnay/rust-toolchain@1.98.0
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: _cerune
+
+      - name: Build cerune binary
+        working-directory: _cerune
+        run: cargo build --release --bin cerune
+
+      - name: Verify Quantelia examples across all 4 execution routes
+        run: python3 scripts/verify_ci.py --cerune _cerune/target/release/cerune
