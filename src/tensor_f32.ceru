@@ -1,5 +1,7 @@
 // Quantelia's initial f32 tensor representation.
-// This API is provisional. Shape consistency is not yet enforced.
+// This API is provisional. Use `validate` to check shape/data consistency at entry points.
+
+import "./shape.ceru" as shape_mod;
 
 pub type TensorF32 {
     data: [f32],
@@ -25,4 +27,8 @@ pub fn numel(tensor: TensorF32) -> i64 {
     }
 
     return total;
+}
+
+pub fn validate(tensor: TensorF32) -> shape_mod::ShapeCheck {
+    return shape_mod::check_shape(tensor.shape, array_len(tensor.data));
 }

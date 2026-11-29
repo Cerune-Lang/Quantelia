@@ -37,25 +37,36 @@ Quanteliaは数値演算とその契約を提供します。
 
 ## 現在の範囲
 
-最初は`f32`のTensorを一次元のデータ配列とshapeで表すことから始めます。APIと内部表現は実験段階で変更される可能性があります。
+`f32` / `f64` の一次元データ配列とshapeによるTensor表現に加え、回復可能なshape検証と観測可能な数値計算プリミティブを実装しています。APIと内部表現は実験段階で変更される可能性があります。
+
+実装済み:
+
+- `src/shape.ceru`: 負の次元・要素数不一致を回復可能なエラーとして表す `ShapeCheck`
+- `src/tensor_f32.ceru` / `src/tensor_f64.ceru`: `TensorF32` / `TensorF64` と入口での `validate`
+- `src/linalg.ceru`: 決定論的ループ順による `f64` ノルム・内積・行ノルム・アフィン行列ベクトル積
+- `src/interval.ceru`: 対称超立方体 $[-R, R]^d$ 上のアフィン区間境界と多段ボックス区間伝播
+- `src/error_tier.ceru`: IEEE 754 `f64` 誤差階層分類（`ExactZero` / `MachinePrecision` / `WithinTolerance` / `ExceedsTolerance`）
 
 今後の候補:
 
-- shapeと要素数の整合性検証
 - 要素ごとの四則演算・集約
-- ベクトル・行列演算
+- 行列積・線形連立方程式ソルバ
 - 基本統計
-- 数値的な挙動の検証例
+- 数値的な挙動の追加検証例
 
 Tensorの所有・値コピー・評価順・停止の意味はCeruneの言語仕様に従います。
 
 ## 試す
 
-Ceruneをインストールしたうえで、リポジトリのルートから実行します。
+Ceruneをインストールしたうえで、リポジトリのルートから実行します。各例は `run` / `run-mir` / `run-mir --ssa` / `run-vm` の 4 実行経路で同一出力を確認できます。
 
 ```sh
 cerune check examples/basic_tensor.ceru
 cerune run examples/basic_tensor.ceru
+cerune check examples/observable_numerics.ceru
+cerune run examples/observable_numerics.ceru
+cerune run-mir examples/observable_numerics.ceru --ssa
+cerune run-vm examples/observable_numerics.ceru
 ```
 
 ## 関連プロジェクト

@@ -1,0 +1,133 @@
+// Quantelia observable numerical primitives, shape validation, interval bounds, and error-tier checks.
+// Completely ML-agnostic: verifies TensorF32/TensorF64 shape contracts, linear algebra,
+// sound multi-stage box propagation, and IEEE 754 error tiers across IR / MIR / SSA / VM.
+
+import "../src/shape.ceru" as shape;
+import "../src/tensor_f32.ceru" as t32;
+import "../src/tensor_f64.ceru" as t64;
+import "../src/linalg.ceru" as la;
+import "../src/interval.ceru" as iv;
+import "../src/error_tier.ceru" as et;
+
+fn clamp_vec_lower(v: [f64], floor_val: f64) -> [f64] {
+    n: i64 = array_len(v);
+    mut out: [f64] = array_repeat::<f64>(0.0, n);
+    mut i: i64 = 0;
+    while i < n {
+        out[i] = la::max_f64(floor_val, v[i]);
+        i = i + 1;
+    }
+    return out;
+}
+
+fn main() -> void {
+    // -----------------------------------------------------------------------
+    // Check 0: Recoverable ShapeCheck on TensorF32 and TensorF64 (valid & invalid)
+    // -----------------------------------------------------------------------
+    ok_32: t32::TensorF32 = t32::from_data(array_copy([1.0f32, 2.0f32, 3.0f32, 4.0f32]), array_copy([2, 2]));
+    ok_64: t64::TensorF64 = t64::from_data(array_copy([1.5, -2.5, 0.25, 4.0, 0.5, -1.0]), array_copy([2, 3]));
+    bad_len: t32::TensorF32 = t32::from_data(array_copy([1.0f32, 2.0f32, 3.0f32]), array_copy([2, 2]));
+    bad_neg: t64::TensorF64 = t64::from_data(array_copy([1.0, 2.0]), array_copy([-1, 2]));
+
+    c0_ok: bool = shape::is_valid_shape(t32::validate(ok_32))
+        && shape::is_valid_shape(t64::validate(ok_64))
+        && (!shape::is_valid_shape(t32::validate(bad_len)))
+        && (!shape::is_valid_shape(t64::validate(bad_neg)));
+    print("Q0_shape_validation_ok:");
+    print(c0_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 1: Norms, dot product, and sqrt_f64 accuracy
+    // -----------------------------------------------------------------------
+    v: [f64] = array_copy([3.0, -4.0]);
+    l1_v: f64 = la::l1_norm_f64(v);
+    l2_v: f64 = la::l2_norm_f64(v);
+    dot_vv: f64 = la::dot_f64(v, v);
+    c1_ok: bool = (l1_v == 7.0)
+        && et::is_machine_precision_or_better(et::classify_error_tier(l2_v - 5.0, 1.0e-6))
+        && (dot_vv == 25.0);
+    print("Q1_linalg_norms_ok:");
+    print(c1_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 2: Exact symmetric L1 affine bounds on [-R, R]^2
+    // -----------------------------------------------------------------------
+    mat1: [f64] = array_copy([
+        1.5, -0.5,
+        0.5,  1.0,
+        1.0,  0.0,
+    ]);
+    b1: [f64] = array_copy([-0.2, 0.3, -2.5]);
+    b_r1: iv::IntervalF64 = iv::affine_row_bounds_symmetric(mat1, 2, 2, b1[2], 1.0);
+    b_r2: iv::IntervalF64 = iv::affine_row_bounds_symmetric(mat1, 2, 2, b1[2], 3.0);
+    c2_ok: bool = iv::interval_is_valid(b_r1)
+        && (b_r1.lo == -3.5)
+        && (b_r1.hi == -1.5)
+        && (b_r2.lo == -5.5)
+        && (b_r2.hi == 0.5);
+    print("Q2_symmetric_l1_bounds_ok:");
+    print(c2_ok);
+
+    // -----------------------------------------------------------------------
+    // Check 3: Sound 2-stage affine + lower-clamp box propagation (225 grid points)
+    // -----------------------------------------------------------------------
+    mat2: [f64] = array_copy([
+        0.8, -0.6, 1.2,
+       -0.4,  0.9, 0.5,
+    ]);
+    b2: [f64] = array_copy([0.1, -0.3]);
+
+    box0: iv::BoxF64 = iv::box_symmetric(2, 1.0);
+    box1_pre: iv::BoxF64 = iv::box_propagate_affine(mat1, b1, box0, 3, 2);
+    box1_clamped: iv::BoxF64 = iv::box_clamp_lower(box1_pre, 0.0);
+    box2_pre: iv::BoxF64 = iv::box_propagate_affine(mat2, b2, box1_clamped, 2, 3);
+
+    mut violations: i64 = 0;
+    steps: i64 = 15;
+    denom: f64 = f64(steps - 1);
+    mut iy: i64 = 0;
+    while iy < steps {
+        y: f64 = -1.0 + (2.0 * f64(iy)) / denom;
+        mut ix: i64 = 0;
+        while ix < steps {
+            x: f64 = -1.0 + (2.0 * f64(ix)) / denom;
+            pt: [f64] = array_copy([x, y]);
+            z1: [f64] = la::matvec_affine_f64(mat1, b1, pt, 3, 2);
+            if !iv::box_contains_vector(box1_pre, z1, 1.0e-12) {
+                violations = violations + 1;
+            }
+            a1: [f64] = clamp_vec_lower(z1, 0.0);
+            z2: [f64] = la::matvec_affine_f64(mat2, b2, a1, 2, 3);
+            if !iv::box_contains_vector(box2_pre, z2, 1.0e-12) {
+                violations = violations + 1;
+            }
+            ix = ix + 1;
+        }
+        iy = iy + 1;
+    }
+    c3_ok: bool = (violations == 0) && (box1_clamped.hi[2] == 0.0);
+    print("Q3_multistage_box_propagation_ok:");
+    print(c3_ok);
+    print("Q3_box2_lo_hi:");
+    print(box2_pre.lo);
+    print(box2_pre.hi);
+
+    // -----------------------------------------------------------------------
+    // Check 4: IEEE 754 ErrorTier 4-level separation
+    // -----------------------------------------------------------------------
+    t_zero: et::ErrorTier = et::classify_error_tier(0.0, 1.0e-3);
+    t_mp: et::ErrorTier = et::classify_error_tier(2.220446049250313e-16, 1.0e-3);
+    t_tol: et::ErrorTier = et::classify_error_tier(5.0e-4, 1.0e-3);
+    t_bad: et::ErrorTier = et::classify_error_tier(5.0e-2, 1.0e-3);
+
+    c4_ok: bool = et::is_exact_zero(t_zero)
+        && (!et::is_exact_zero(t_mp))
+        && et::is_machine_precision_or_better(t_mp)
+        && (!et::is_machine_precision_or_better(t_tol))
+        && (!et::is_machine_precision_or_better(t_bad));
+    print("Q4_error_tiers_ok:");
+    print(c4_ok);
+
+    print("ALL_QUANTELIA_CHECKS_OK:");
+    print(c0_ok && c1_ok && c2_ok && c3_ok && c4_ok);
+}

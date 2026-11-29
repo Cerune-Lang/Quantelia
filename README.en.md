@@ -17,17 +17,27 @@ Quantelia aims to make numerical results, computational rules, numerical behavio
 
 ## Current scope
 
-Development starts with an experimental `f32` tensor backed by a flat array and a shape array. The API is provisional.
+Implemented experimental modules (provisional APIs):
 
-Planned steps include shape validation, elementwise operations, reductions, linear algebra, and basic statistics.
+- `src/shape.ceru`: recoverable `ShapeCheck` validation (negative dimension / length mismatch)
+- `src/tensor_f32.ceru` / `src/tensor_f64.ceru`: flat-array + shape tensors with `validate`
+- `src/linalg.ceru`: deterministic `f64` norms, dot products, row norms, and affine matrix-vector products
+- `src/interval.ceru`: sound symmetric hypercube $\ell_1$ affine bounds and multi-stage box propagation
+- `src/error_tier.ceru`: IEEE 754 `f64` error tier classification (`ExactZero`, `MachinePrecision`, `WithinTolerance`, `ExceedsTolerance`)
+
+Planned steps include elementwise operations, reductions, matrix multiplication, linear solvers, and basic statistics.
 
 ## Try it
 
-Install Cerune, then from the Quantelia repository root:
+Install Cerune, then from the Quantelia repository root (both examples produce identical output across `run`, `run-mir`, `run-mir --ssa`, and `run-vm`):
 
 ```sh
 cerune check examples/basic_tensor.ceru
 cerune run examples/basic_tensor.ceru
+cerune check examples/observable_numerics.ceru
+cerune run examples/observable_numerics.ceru
+cerune run-mir examples/observable_numerics.ceru --ssa
+cerune run-vm examples/observable_numerics.ceru
 ```
 
 ## Related projects
