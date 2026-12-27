@@ -1,0 +1,28 @@
+// Inspect the number of elements without allocating the requested tensor.
+import "../src/shape.ceru" as shape;
+import "../src/tensor_f32.ceru" as t32;
+import "../src/tensor_f64.ceru" as t64;
+
+fn main() -> void {
+    limit: i64 = 9223372036854775807;
+    print(shape::check_shape(array_repeat::<i64>(0, 0), 1));
+    print(shape::check_shape(array_copy([limit, 1]), limit));
+    print(shape::check_shape(array_copy([4611686018427387903, 2]), 0));
+
+    // Exactly one above the limit, with a data-length mismatch as well.
+    too_large: t32::TensorF32 = t32::from_data(
+        array_copy([1.0f32]), array_copy([4611686018427387904, 2]),
+    );
+    print(t32::validate(too_large));
+    print(shape::is_valid_shape(t32::validate(too_large)));
+    print(shape::check_shape(array_copy([2, 3, limit, 2]), 0));
+
+    // Zero anywhere makes the tensor empty. Negative dimensions still win.
+    empty: t64::TensorF64 = t64::from_data(
+        array_repeat::<f64>(0.0, 0), array_copy([limit, 2, 0]),
+    );
+    print(t64::validate(empty));
+    print(t64::numel(empty));
+    print(shape::check_shape(array_copy([0, limit, 2]), 1));
+    print(shape::check_shape(array_copy([limit, 2, 0, -3, -4]), 0));
+}
