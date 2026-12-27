@@ -76,6 +76,19 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
     checks = [
         ("examples/basic_tensor.ceru", "[1, 2, 3, 4]\n[2, 2]\n2\n4"),
         ("examples/observable_numerics.ceru", "ALL_QUANTELIA_CHECKS_OK:\ntrue"),
+        (
+            "examples/shape_limits.ceru",
+            "Valid{numel: 1}\n"
+            "Valid{numel: 9223372036854775807}\n"
+            "LengthMismatch{expected: 9223372036854775806, actual: 0}\n"
+            "ProductOverflow{axis: 1, partial: 4611686018427387904, dimension: 2}\n"
+            "false\n"
+            "ProductOverflow{axis: 2, partial: 6, dimension: 9223372036854775807}\n"
+            "Valid{numel: 0}\n"
+            "0\n"
+            "LengthMismatch{expected: 0, actual: 1}\n"
+            "NegativeDimension{axis: 3, value: -3}",
+        ),
     ]
     for rel_path, required_substr in checks:
         file_path = str(repo_root / rel_path)

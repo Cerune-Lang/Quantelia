@@ -41,20 +41,28 @@ Quanteliaは数値演算とその契約を提供します。
 
 実装済み:
 
-- `src/shape.ceru`: 負の次元・要素数不一致を回復可能なエラーとして表す `ShapeCheck`
+- `src/shape.ceru`: 負の次元、要素数の上限超過、データ長の不一致を知らせる `ShapeCheck`
 - `src/tensor_f32.ceru` / `src/tensor_f64.ceru`: `TensorF32` / `TensorF64` と入口での `validate`
-- `src/linalg.ceru`: 決定論的ループ順による `f64` ノルム・内積・行ノルム・アフィン行列ベクトル積
+- `src/linalg.ceru`: 決定論的ループ順による `f64` ノルム・内積・行ノルム・アフィン行列ベクトル積・行列積
 - `src/interval.ceru`: 対称超立方体 $[-R, R]^d$ 上のアフィン区間境界と多段ボックス区間伝播
 - `src/error_tier.ceru`: IEEE 754 `f64` 誤差階層分類（`ExactZero` / `MachinePrecision` / `WithinTolerance` / `ExceedsTolerance`）
 
 今後の候補:
 
 - 要素ごとの四則演算・集約
-- 行列積・線形連立方程式ソルバ
+- 線形連立方程式ソルバ
 - 基本統計
 - 数値的な挙動の追加検証例
 
 Tensorの所有・値コピー・評価順・停止の意味はCeruneの言語仕様に従います。
+
+## Tensor の要素数を確かめる
+
+`from_data` にデータと各軸の長さを渡して Tensor を作り、`validate` で確かめます。たとえば 2 行 3 列の表なら `shape` は `[2, 3]` です。データが 6 個なら `Valid{numel: 6}`、5 個なら `LengthMismatch{expected: 6, actual: 5}` が返ります。
+
+[大きな次元を試す例](examples/shape_limits.ceru)では、`[4611686018427387904, 2]` の積が `i64` の上限を 1 超えます。新しい `ProductOverflow` は、軸番号（0 始まり）、掛ける直前の積、その軸の長さを返します。`ShapeCheck` を `match` で列挙している場合は、この分岐を追加してください。
+
+`numel` は検証済みの Tensor に使います。入力を受け取ったときは、[検証の順序と結果](docs/design/architecture.ja.md)を参考に `validate` が返す `Valid` から要素数を読み取れます。
 
 ## 試す
 
@@ -63,6 +71,7 @@ Ceruneをインストールしたうえで、リポジトリのルートから�
 ```sh
 cerune check examples/basic_tensor.ceru
 cerune run examples/basic_tensor.ceru
+cerune run examples/shape_limits.ceru
 cerune check examples/observable_numerics.ceru
 cerune run examples/observable_numerics.ceru
 cerune run-mir examples/observable_numerics.ceru --ssa
