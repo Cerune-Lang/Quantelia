@@ -77,6 +77,13 @@ def check_cerune_routes(repo_root: Path, cerune_bin: str) -> int:
         ("examples/basic_tensor.ceru", "[1, 2, 3, 4]\n[2, 2]\n2\n4"),
         ("examples/observable_numerics.ceru", "ALL_QUANTELIA_CHECKS_OK:\ntrue"),
         (
+            "examples/norm_limits.ceru",
+            "sqrt:\n[true, true, true, true, true]\n"
+            "vector and row:\n[true, true, true, true, true]\n"
+            "zero and empty:\n[true, true, true, true, true]\n"
+            "infinity and NaN:\n[true, true, true, true, true, true, true]",
+        ),
+        (
             "examples/shape_limits.ceru",
             "Valid{numel: 1}\n"
             "Valid{numel: 9223372036854775807}\n"
