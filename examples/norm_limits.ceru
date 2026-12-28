@@ -1,0 +1,69 @@
+// Check known answers as well as agreement between execution routes.
+import "../src/linalg.ceru" as la;
+
+fn matches(actual: f64, expected: f64) -> bool {
+    if expected != expected {
+        return actual != actual;
+    }
+    if expected == 0.0 || expected == 1.0 / 0.0 {
+        return actual == expected;
+    }
+    // A fixed absolute tolerance would accept zero for the smallest answers.
+    // Both comparisons must succeed, so NaN fails too.
+    ratio: f64 = actual / expected;
+    return ratio >= 1.0 - 1.0e-15 && ratio <= 1.0 + 1.0e-15;
+}
+
+fn check_pair(x: f64, y: f64, expected: f64) -> bool {
+    vector: f64 = la::l2_norm_f64(array_copy([x, y]));
+    // Test the second row. An accidental read from row zero gives 10.
+    row: f64 = la::row_l2_norm_f64(array_copy([6.0, 8.0, x, y]), 1, 2);
+    return matches(vector, expected) && matches(row, expected);
+}
+
+fn main() -> void {
+    infinity: f64 = 1.0 / 0.0;
+    nan: f64 = 0.0 / 0.0;
+    smallest: f64 = 5.0e-324;
+    largest: f64 = 1.7976931348623157e308;
+    empty: [f64] = array_repeat::<f64>(0.0, 0);
+
+    print("sqrt:");
+    print([
+        matches(la::sqrt_f64(1.0e200), 1.0e100),
+        matches(la::sqrt_f64(1.0e-200), 1.0e-100),
+        matches(la::sqrt_f64(largest), 1.3407807929942596e154),
+        matches(la::sqrt_f64(smallest), 2.2227587494850775e-162),
+        matches(la::sqrt_f64(2.0), 1.4142135623730951),
+    ]);
+
+    // Scaling a 3-4-5 triangle changes all three lengths by the same factor.
+    print("vector and row:");
+    print([
+        check_pair(3.0e200, 4.0e200, 5.0e200),
+        check_pair(3.0e-200, 4.0e-200, 5.0e-200),
+        check_pair(-4.0, 3.0, 5.0),
+        check_pair(largest, -smallest, largest),
+        check_pair(0.0, -smallest, smallest),
+    ]);
+
+    print("zero and empty:");
+    print([
+        la::sqrt_f64(-1.0) == 0.0,
+        la::sqrt_f64(0.0) == 0.0,
+        la::l2_norm_f64(empty) == 0.0,
+        la::row_l2_norm_f64(empty, 0, 0) == 0.0,
+        check_pair(-0.0, 0.0, 0.0),
+    ]);
+
+    print("infinity and NaN:");
+    print([
+        matches(la::sqrt_f64(infinity), infinity),
+        matches(la::sqrt_f64(nan), nan),
+        check_pair(largest, largest, infinity),
+        check_pair(1.0, -infinity, infinity),
+        check_pair(infinity, infinity, infinity),
+        check_pair(infinity, nan, nan),
+        check_pair(nan, infinity, nan),
+    ]);
+}

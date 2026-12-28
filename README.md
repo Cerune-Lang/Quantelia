@@ -2,7 +2,7 @@
 
 日本語 | [English](README.en.md)
 
-Quanteliaは、[Cerune](https://github.com/Hokutaka/Cerune)向けの実験的な汎用数値計算ライブラリです。
+Quanteliaは、[Cerune](https://github.com/Cerune-Lang/Cerune)向けの実験的な汎用数値計算ライブラリです。
 
 **Numerical computing you can observe.**
 
@@ -14,7 +14,7 @@ Quanteliaは、[Cerune](https://github.com/Hokutaka/Cerune)向けの実験的な
 
 ### 汎用性と独立性
 
-Quanteliaは機械学習専用ではありません。[Nerune](https://github.com/Hokutaka/Nerune)などから利用できますが、Neruneの存在や型・学習処理・依存関係を知りません。
+Quanteliaは機械学習専用ではありません。[Nerune](https://github.com/Cerune-Lang/Nerune)などから利用できますが、Neruneの存在や型・学習処理・依存関係を知りません。
 
 ニューラルネットワーク、Autograd、Optimizer、学習ループはQuanteliaの責務に含めません。
 
@@ -64,6 +64,10 @@ Tensorの所有・値コピー・評価順・停止の意味はCeruneの言語�
 
 `numel` は検証済みの Tensor に使います。入力を受け取ったときは、[検証の順序と結果](docs/design/architecture.ja.md)を参考に `validate` が返す `Valid` から要素数を読み取れます。
 
+## 小さな値と大きな値で長さを測る
+
+`l2_norm_f64` でベクトルの長さを求めます。たとえば `[3e-200, 4e-200]` の長さは約 `5e-200` です。最初に各成分を最大の絶対値で割ると、二乗したときに両方がゼロになるのを防げます。[試験例と計算手順](docs/design/observability.ja.md)では、行列の1行にも同じ計算を適用します。
+
 ## 試す
 
 Ceruneをインストールしたうえで、リポジトリのルートから実行します。各例は `run` / `run-mir` / `run-mir --ssa` / `run-vm` の 4 実行経路で同一出力を確認できます。
@@ -72,6 +76,7 @@ Ceruneをインストールしたうえで、リポジトリのルートから�
 cerune check examples/basic_tensor.ceru
 cerune run examples/basic_tensor.ceru
 cerune run examples/shape_limits.ceru
+cerune run examples/norm_limits.ceru
 cerune check examples/observable_numerics.ceru
 cerune run examples/observable_numerics.ceru
 cerune run-mir examples/observable_numerics.ceru --ssa
@@ -80,10 +85,10 @@ cerune run-vm examples/observable_numerics.ceru
 
 ## 関連プロジェクト
 
-- [Cerune](https://github.com/Hokutaka/Cerune): 言語・型・中間表現・実行経路
-- [Nerune](https://github.com/Hokutaka/Nerune): Quanteliaを利用できる機械学習ライブラリ
+- [Cerune](https://github.com/Cerune-Lang/Cerune): 言語・型・中間表現・実行経路
+- [Nerune](https://github.com/Cerune-Lang/Nerune): Quanteliaを利用できる機械学習ライブラリ
 - [Whitebase](https://github.com/Hokutaka/Whitebase): 計測・比較・検証
-- [Tint*](https://github.com/Hokutaka/Tint-St): コンパイル過程の観測
+- [Tint*](https://github.com/Cerune-Lang/Tint-St): コンパイル過程の観測
 
 ## 名前
 
